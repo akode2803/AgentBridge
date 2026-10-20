@@ -1,0 +1,28 @@
+{
+ "check": "apply of the set-based chat read checks (ab_member_roots, ab_readable_chats, ab_docs_member_select, ab_chat_ids), then a rolled-back equivalence acceptance against the per-row rule",
+ "project": "AgentBridge Scratch (riagjoluhcwjvmfchbzl)",
+ "date": "2026-10-21",
+ "authority": "Aryan: \"lets fix the ab_docs policy first and re-measure\" (2026-10-21); Scratch applies allowed since 2026-10-14",
+ "apply": {"migration": "20261020193232 chat_read_set_20261021", "sql": "the section verbatim from the end of docs/supabase_schema.sql (D-018 clause, as Scratch's ab_can_read_chat)"},
+ "acceptance": {
+  "method": "one DO block, rolled back by its final exception. As postgres with each principal's jwt claims, the old rule (ab_root_ok(root) and (path not like 'chats/%' or ab_can_read_chat(root, ab_chat_of(path)))) and the old ab_chat_ids body; as the authenticated principal, the new policy and the new ab_chat_ids. Compared as sorted arrays.",
+  "fixture": "two roots; owner, reader, revoked member, outsider, empty-name member, no-sub caller; rooms: live, owner-only, deleted with final_members, deleted with tenure only, final_members not an array, members as an array, soft-deleted meta, no meta, a nested sub/meta.json decoy, the empty chat id, a chat id with LIKE wildcards (a_b%) next to a lookalike (aXbY), a revoked member's room, a room whose members object has the empty key, a log-only chat",
+  "observed": {
+   "diffs": 0,
+   "fixture_principals_same": 6,
+   "chat_ids_principal_root_pairs_same": 12,
+   "real_scratch_members_same": 20,
+   "reader_sees": ["chats//", "a_b%", "c-arr", "c-final", "c-live", "c-softdel", "c-tenure", "chatsfoo.json", "status/acc.json"],
+   "owner_sees_c_final": false,
+   "revoked_outsider_empty_nobody_see": 0,
+   "empty_name_member_insert": "allowed (the new functions require a non-empty name, as ab_root_ok does)",
+   "plan": "Index Scan ... Filter: (ANY (root = (hashed SubPlan 1).col1)) AND (... (hashed SubPlan 2) ...); SubPlan 2: Function Scan on ab_readable_chats"
+  },
+  "residue_after_rollback": {"docs": 0, "members": 0, "logs": 0}
+ },
+ "function_prosrc_sha256": {
+  "ab_readable_chats": "4f32d72e7a1bc79dbc1dee4eec1bab8425646f8936be937a9dca4439fc7dc6c4 (D-018 clause)",
+  "ab_chat_ids": "d38cbf394b70513b95658224962b9bdedf7f5248d8e27c73246b60aa133a60ef"
+ },
+ "production": "20261021-production-chat-read-set-results.json"
+}

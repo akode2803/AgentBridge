@@ -1,5 +1,30 @@
 # Cloud source handoff
 
+## 2026-10-21 chat read checks once per statement (schema only)
+
+Measured end to end first (12 sequential messages aryan -> gemma in a
+throwaway room, from the per-process latency sinks): 10.4 s p50 you ->
+agent, 14.0 s agent -> your window. The cause was `ab_docs_member_select`
+calling the definer functions `ab_root_ok` and `ab_can_read_chat` per row
+(and `ab_chat_ids` per candidate): a member's read of one room's 29 docs
+took 4.7 s, `ab_chat_ids` 7.1 s, and five processes kept the database
+queued. Schema (end of docs/supabase_schema.sql): `ab_member_roots()` and
+`ab_readable_chats()` (definer, `search_path = pg_catalog`, execute for
+authenticated only) return the caller's roots and readable (root, chat)
+pairs; the select policy and `ab_chat_ids` probe them as hashed subplans,
+computed once per statement. `ab_readable_chats` is `ab_can_read_chat`'s
+clause over every meta; tests/test_supabase_admin.py asserts the two
+clauses match. Insert/update/delete policies, ab_logs and the other
+`ab_can_read_chat` callers are unchanged. Scratch (`chat_read_set_20261021`)
+and production (`20261020193734 chat_read_set_20261021`, after a
+rolled-back experiment) both compared old and new rule exactly: 0
+differences. Production's slice keeps its pre-D-018 tenure clause; apply
+the file's version when D-018 lands there. After: 2.07 s p50 you ->
+agent, 2.20 s agent -> window; the remaining ~1.5 s is cloud -> receiver
+(BACKLOG "Message delivery: was 10–14 s each way"). Evidence:
+docs/provider-mutation-acceptance/20261021-*. No client change; the app
+did not need a restart.
+
 ## 2026-10-20 one copy per appended line — v0.24.381
 
 A log append whose INSERT committed but whose reply was lost was replayed

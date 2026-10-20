@@ -56,14 +56,59 @@ def test_runtime_prefix_and_chat_discovery_avoid_full_rls_table_scans():
     end = sql.index("grant execute on function public.ab_chat_ids", start)
     body = sql[start:end]
     assert "security definer set search_path = pg_catalog" in body
-    assert "public.ab_root_ok(p_root)" in body
-    assert "public.ab_can_read_chat(p_root, c.chat_id)" in body
+    # The caller's readable rooms are one set per call, not a definer call
+    # per candidate (that cost 7 s on production).
+    assert "c.chat_id in (\n        select r.chat_id from public.ab_readable_chats() r\n" \
+        "        where r.root = p_root)" in body
+    assert "ab_can_read_chat" not in body and "ab_root_ok" not in body
     assert "auth.role() = 'service_role'" in body
     assert "from public.ab_logs l" in body
     assert "from public.ab_docs d" in body
     assert "from public, anon, authenticated" in body
     grant = sql[end:sql.index(";", end) + 1]
     assert "to authenticated, service_role" in grant
+
+
+def test_docs_reads_check_chat_membership_once_per_statement():
+    sql = (Path(__file__).parents[1] / "docs" / "supabase_schema.sql").read_text(
+        encoding="utf-8",
+    )
+    # The effective select policy (the last one created) probes two sets
+    # computed once per statement; no definer call runs per row.
+    policy = sql.rsplit("create policy ab_docs_member_select", 1)[1]
+    policy = policy.split(";", 1)[0]
+    assert "root in (select public.ab_member_roots())" in policy
+    assert "path not like 'chats/%'" in policy
+    assert ("(root, public.ab_chat_of(path)) in (\n"
+            "      select r.root, r.chat_id from public.ab_readable_chats() r)") in policy
+    assert "ab_can_read_chat" not in policy and "ab_root_ok" not in policy
+
+    def body(name: str) -> str:
+        start = sql.rindex(f"create or replace function public.{name}(")
+        return sql[start:sql.index("\n$$;", start)]
+
+    def clause(text: str) -> str:
+        start = text.index("m.data->'members' ?")
+        return " ".join(text[start:text.rindex("end") + 3].split())
+
+    # ab_readable_chats is ab_can_read_chat's rule over every meta at once:
+    # same clause, with the caller's name taken from the joined member row.
+    readable, can_read = body("ab_readable_chats"), body("ab_can_read_chat")
+    assert clause(readable) == clause(can_read).replace(
+        "public.ab_member(p_root)", "u.username")
+    assert "m.path = 'chats/' || pg_catalog.split_part(m.path, '/', 2) || '/meta.json'" \
+        in readable
+    # ab_root_ok's rule: an active membership with a non-empty name.
+    for name in ("ab_member_roots", "ab_readable_chats"):
+        text = body(name)
+        assert "security definer set search_path = pg_catalog" in text
+        assert "u.uid = (select auth.uid()) and u.revoked_at is null" in text
+        assert "u.username <> ''" in text
+        grants = sql[sql.index(f"revoke all on function public.{name}()"):]
+        assert grants.startswith(
+            f"revoke all on function public.{name}()\n"
+            f"  from public, anon, authenticated;\n"
+            f"grant execute on function public.{name}() to authenticated;")
 
 
 def test_member_self_service_auth_lookup_uses_one_init_plan_per_statement():

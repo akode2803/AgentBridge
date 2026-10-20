@@ -1,0 +1,46 @@
+{
+ "check": "rolled-back production experiment, then the apply, of the set-based chat read checks; then the same end-to-end latency run as before the change",
+ "project": "production (eakewaaqbilmtswbbxix)",
+ "date": "2026-10-21",
+ "authority": "Aryan: \"lets fix the ab_docs policy first and re-measure\" (2026-10-21)",
+ "sql": "20261021-chat-read-set-slice.sql",
+ "sql_sha256": "704c9fc988ee86d7817546444dc56692920fdcc8d0f15703806849e7875efc30",
+ "slice_difference": "production's ab_can_read_chat predates D-018 (tenure only), so the slice's ab_readable_chats carries the tenure-only clause; everything else is the schema section verbatim",
+ "experiment": {
+  "method": "one DO block through the Supabase MCP connector, lock_timeout 5s: the Scratch fixture inserted; the old rule timed as aryan's member session and evaluated exactly (as postgres with each principal's claims) for aryan over the whole table, aryan's ab_chat_ids and the fixture principals; the slice EXECUTEd; the new rule read as each authenticated principal; always rolled back by its final exception",
+  "observed": {
+   "diffs": 0,
+   "aryan_docs_old": 4778, "aryan_docs_new": 4778, "aryan_docs_same": true,
+   "aryan_chat_ids_same": true, "aryan_chat_ids": 90,
+   "fixture_same": true,
+   "owner_sees_c_final": "true (tenure rule, as production's ab_can_read_chat)",
+   "outsider_docs": 0, "outsider_chat_ids": 0,
+   "timing_ms_old_to_new": {"ab_chat_ids": [1044.3, 119.4], "busiest_chat_2640_docs": [769.0, 8.2], "all_4778_docs": [748.5, 11.9]},
+   "note": "the database was quiet; under the earlier load the old rule took 4.7-7.1 s",
+   "plan": "Index Only Scan using ab_docs_pkey ... Filter: (ANY (root = (hashed SubPlan 1).col1)) AND (... (hashed SubPlan 2) ...)"
+  },
+  "residue_after_rollback": {"docs": 0, "members": 0, "new_functions": 0, "policy": "unchanged", "migration_head": "20261020143429 log_line_once_20261020"}
+ },
+ "apply": {
+  "method": "apply_migration chat_read_set_20261021 of the slice, prefixed with `set local lock_timeout = '5s';`",
+  "migration": "20261020193734 chat_read_set_20261021",
+  "observed": {
+   "policy": "((root IN ( SELECT ab_member_roots())) AND ((path !~~ 'chats/%') OR ((root, ab_chat_of(path)) IN ( SELECT r.root, r.chat_id FROM ab_readable_chats() r))))",
+   "functions_security_definer": true,
+   "functions_search_path": "pg_catalog",
+   "functions_acl": "{postgres, service_role, authenticated}: no anon, no public",
+   "ab_chat_ids_prosrc_sha256": "d38cbf394b70513b95658224962b9bdedf7f5248d8e27c73246b60aa133a60ef (same as Scratch)"
+  }
+ },
+ "query_load": {
+  "method": "pg_stat_statements deltas",
+  "before_19_07_to_19_13_utc_382s": {"ab_chat_ids": {"calls": 146, "mean_ms": 6079}, "ab_docs_feed": {"calls": 201, "mean_ms": 4056}, "ab_logs_feed": {"calls": 279, "mean_ms": 1490}},
+  "after_19_37_to_19_41_utc_258s": {"ab_chat_ids": {"calls": 535, "mean_ms": 36}, "ab_docs_feed": {"calls": 689, "mean_ms": 31}, "ab_logs_feed": {"calls": 531, "mean_ms": 576}},
+  "note": "ab_logs_feed as aryan reading 100 rows takes 67 ms (74.7 ms as postgres): its mean comes from a few large catch-up reads, not the per-row rule"
+ },
+ "latency_rerun": {
+  "method": "scratchpad e2e.py: 12 sequential messages aryan -> gemma in a throwaway room (deleted after), the agent replies to each; per-process latency sinks, one Mac",
+  "before_19_03_utc": {"you_to_agent_s": {"p50": 10.36, "p90": 13.22, "max": 17.29}, "agent_to_your_window_s": {"p50": 14.02, "p90": 16.32, "max": 17.85}, "cloud_to_receiver_s_p50": [8.53, 10.82], "agent_reply_upload_s_p50": 4.22, "new_room_first_message_seen_s": 63.3},
+  "after_19_39_utc": {"you_to_agent_s": {"p50": 2.07, "p90": 2.24, "max": 2.28}, "agent_to_your_window_s": {"p50": 2.20, "p90": 2.42, "max": 2.66}, "cloud_to_receiver_s_p50": [1.54, 1.59], "upload_s_p50": [0.49, 0.39], "server_to_window_s_p50": 0.18, "new_room_first_message_seen_s": 1.77}
+ }
+}

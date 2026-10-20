@@ -272,7 +272,9 @@ TOFU-migrates only identities whose required private keys are local.
   bucket, realtime broadcast hints on a daemon thread (degrade → poll).
   Each machine signs in with its own member credential and RLS scopes chat
   rows to membership; bodies arrive pre-sealed, so the server only ever
-  stores ciphertext. Long-running member sessions heal explicit JWT expiry
+  stores ciphertext. Doc reads and `ab_chat_ids` check membership once per
+  statement (`ab_member_roots`, `ab_readable_chats`: `ab_can_read_chat`'s
+  rule over every meta at once); the per-row form cost seconds per query. Long-running member sessions heal explicit JWT expiry
   in the retry path. PostgREST may instead surface a stale/signed-out session
   as a generic 42501 row-policy denial: that exact shape gets one fresh
   member sign-in and one normal retry. A genuine policy failure remains

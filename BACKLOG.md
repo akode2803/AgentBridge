@@ -65,7 +65,7 @@
   101366 was deleted 2026-10-20 on Aryan's go-ahead (guarded on 101364
   holding the identical line); the delete-scope trigger moved the log
   head back to 101364 and emitted the root visibility event.
-- [ ] **Messages take 10–14 s each way; the ab_docs read policy costs ~5 s per query**
+- [ ] **Message delivery: was 10–14 s each way (ab_docs read policy), now ~2 s; sub-second still open**
   (Aryan: "measure the end to end latency of the app", 2026-10-21).
   Measured 2026-10-20 19:03–19:13 UTC: 12 sequential messages aryan ->
   gemma in a throwaway room (deleted after), from the per-process latency
@@ -82,10 +82,24 @@
   (one hashed semi-join over the meta.json rows) returned the same rows
   in 35 ms. Load at the time: in 382 s, 146 `ab_chat_ids` (mean 6.1 s),
   201 `ab_docs_feed` (4.1 s), 279 `ab_logs_feed` (1.5 s): ~5.5 s of
-  query time per second from five processes, so everything queues. Fix
-  to discuss with Aryan: rewrite the ab_docs/ab_logs read policies and
-  `ab_chat_ids` set-based (readable chats computed once per statement),
-  then re-measure; target sub-second each way.
+  query time per second from five processes, so everything queues.
+  **Done 2026-10-21** (Aryan: "lets fix the ab_docs policy first and
+  re-measure"): `ab_docs_member_select` and `ab_chat_ids` check membership
+  once per statement (`ab_member_roots`, `ab_readable_chats`; schema
+  section "Chat read checks once per statement"). Scratch
+  `chat_read_set_20261021` and production `20261020193734
+  chat_read_set_20261021`, each after a rolled-back old-vs-new
+  comparison with 0 differences (aryan's 4,778 docs and 90 rooms, a
+  fixture of edge-case rooms and principals, every Scratch member).
+  Production's slice keeps its pre-D-018 tenure clause
+  (docs/provider-mutation-acceptance/20261021-*). Re-measured, same
+  12-message run: you -> agent p50 2.07 s (p90 2.24), agent -> your
+  window p50 2.20 s (p90 2.42); `ab_chat_ids` 6.1 s -> 36 ms mean,
+  `ab_docs_feed` 4.1 s -> 31 ms; a new room's first message seen in
+  1.8 s (was 63 s). Still open, for sub-second: cloud -> receiver is
+  ~1.5 s (p50) on a ~0.2 s network round trip (not the log feed: 67 ms
+  as aryan), and upload ~0.4-0.5 s. When D-018 reaches production, apply
+  the schema file's version of this section with it.
 - [ ] **Local node mutation fences fill up in hours and block all writes**
   (Aryan: "check the too many local node mutation fences problem again.
   just a short fix needed for now, clear it once"). Every local write adds
