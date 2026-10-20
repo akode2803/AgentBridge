@@ -65,6 +65,26 @@
   101366 was deleted 2026-10-20 on Aryan's go-ahead (guarded on 101364
   holding the identical line); the delete-scope trigger moved the log
   head back to 101364 and emitted the root visibility event.
+- [ ] **Local node mutation fences fill up in hours and block all writes**
+  (Aryan: "check the too many local node mutation fences problem again.
+  just a short fix needed for now, clear it once"). Every local write adds
+  a fence to the node replica (`node_mutation_fences`, cap
+  `MAX_NODE_MUTATION_FENCES` = 512); only an admitted claimed recovery
+  deletes them, and that never completes on this Mac (claimed recovery is
+  unfinished: Aryan's `claimed-recovery-wip` stash), and the
+  `node_pending_mutation_guard` trigger forbids lowering the count any
+  other way. The replica made at 10:12 UTC hit 512 (507 completed, 5
+  active) by ~16:50 UTC; 22 writes failed with `NodeCandidateCapacityError`
+  and 5 of Aryan's messages queued. Cleared once 2026-10-20 17:09 UTC
+  the same way as the morning unblock: app and worker stopped; the
+  coordinator, store and replica moved to
+  `~/.agentbridge/backups/fence-clear-20261020T170848Z/`; restarted (fresh
+  replica: 1 fence); the 5 queued messages re-queued byte-for-byte and
+  sent once each, in order (rows 101549–101557). At ~80 fences an hour it
+  will fill again after ~6 hours of use. Real fix, next round: don't
+  activate the local node (or don't fence it) until claimed recovery can
+  consume fences, or let completed fences be pruned while the node serves
+  no reads; then the coordinator-plus-store move is never needed.
 - [ ] **Windows CI flakes one timing test per run** (found 2026-10-20 on
   PR #146): about half the `test (windows-latest)` runs fail exactly one
   test, a different one each time, each a GUI or fixture deadline (10 s
