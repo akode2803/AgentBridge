@@ -65,6 +65,27 @@
   101366 was deleted 2026-10-20 on Aryan's go-ahead (guarded on 101364
   holding the identical line); the delete-scope trigger moved the log
   head back to 101364 and emitted the root visibility event.
+- [ ] **Messages take 10–14 s each way; the ab_docs read policy costs ~5 s per query**
+  (Aryan: "measure the end to end latency of the app", 2026-10-21).
+  Measured 2026-10-20 19:03–19:13 UTC: 12 sequential messages aryan ->
+  gemma in a throwaway room (deleted after), from the per-process latency
+  sinks (all on one Mac, so wall clocks compare). You -> agent: p50
+  10.4 s, p90 13.2 s (4.6–17.3). Agent -> your window: p50 14.0 s, p90
+  16.3 s (3.0–17.9). Local work is ~0.01 s (send endpoint) and ~0.1 s
+  (SSE push to the window); the network round trip is ~0.2 s; the rest
+  is Supabase calls. As aryan's member session (rolled-back DO block):
+  `ab_chat_ids` 7.1 s, one chat's 29 ab_docs rows 4.7 s, all chat docs
+  5.1 s, one chat's ab_logs 16 ms. The `ab_docs_member_select` policy
+  calls the SECURITY DEFINER `ab_root_ok` and `ab_can_read_chat` per row
+  (each looks up meta.json), so every read pays ~1 ms for each of the
+  ~4.8k docs in the root. The same membership check written set-based
+  (one hashed semi-join over the meta.json rows) returned the same rows
+  in 35 ms. Load at the time: in 382 s, 146 `ab_chat_ids` (mean 6.1 s),
+  201 `ab_docs_feed` (4.1 s), 279 `ab_logs_feed` (1.5 s): ~5.5 s of
+  query time per second from five processes, so everything queues. Fix
+  to discuss with Aryan: rewrite the ab_docs/ab_logs read policies and
+  `ab_chat_ids` set-based (readable chats computed once per statement),
+  then re-measure; target sub-second each way.
 - [ ] **Local node mutation fences fill up in hours and block all writes**
   (Aryan: "check the too many local node mutation fences problem again.
   just a short fix needed for now, clear it once"). Every local write adds
