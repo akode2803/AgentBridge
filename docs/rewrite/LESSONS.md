@@ -50,7 +50,11 @@ docs/ENGINEERING_LESSONS.md; this file is the short list for a new session.
 13. **Talk to agent CLIs through a standard (ACP), not their versions.**
     Pinning each Codex version broke on every update.
 
-## Supabase / Postgres specifics
+## Supabase / Postgres specifics (only if Postgres is chosen again)
+
+The backend for the rewrite is not chosen. These apply only if it is
+Postgres; the general lessons behind them (measure query cost early, prove
+access-rule changes, know the vendor's quotas) apply to any backend.
 
 14. **Never call a SECURITY DEFINER function per row in an RLS policy.**
     It cannot be inlined; ab_docs reads cost 4.7-7 s. Compute the caller's
@@ -73,12 +77,16 @@ docs/ENGINEERING_LESSONS.md; this file is the short list for a new session.
     rooms their agents are in; only local models keep a room private.
 20. **Per-device (per-runner) keys certified by an identity key,** so one
     lost machine is revoked without rotating everything.
+21. **Unauthenticated agent setup defeats encryption.** In the first build
+    anyone, including an agent reading the source, could set up an agent
+    identity and pose as another agent. Agents must log in like people, and
+    their runner keys must be out of reach of agents' own tools.
 
 ## Environment
 
-21. **The Mac's disk is tight.** A full disk broke the shell and leaked
+22. **The Mac's disk is tight.** A full disk broke the shell and leaked
     write intents. Keep pytest temp and caches in check.
-22. **Never `git stash pop` on the owner's stashes.** Copy files aside
+23. **Never `git stash pop` on the owner's stashes.** Copy files aside
     instead.
 
 ## Landscape (checked 2026-10-22)
