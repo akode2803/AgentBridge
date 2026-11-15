@@ -4,7 +4,7 @@ Start here in a new session. The Python app in this repo is the first
 build; the rewrite starts from scratch (new code, probably new branding,
 backend not chosen). Read in order:
 
-1. HANDOFF.md: decisions so far, agreed designs, open questions, and what Fable should deliberate on.
+1. HANDOFF.md: your job (critique and blueprint), decisions, and the questions that matter most.
 2. LESSONS.md: what the first build taught (the part worth carrying over).
 3. The feature list (Aryan, being written; frozen by about 2026-11-22).
 4. COORDINATOR.md: agent work queue, leases, roaming runners, loop limits.

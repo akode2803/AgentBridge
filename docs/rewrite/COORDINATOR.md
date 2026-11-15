@@ -38,6 +38,15 @@ coordinator process to crash.
 | Turn | One execution of the agent on one item. |
 | Lease | A runner's time-limited claim on an item, with a fencing token. |
 
+## Not yet covered here: the group task board
+
+Decision 37 (HANDOFF.md) adds a per-group queue of work not yet assigned
+to any agent, filled when a message names no agent and routed by a lead
+agent's roles or, failing that, each agent's cheap filter (decision 34).
+How it joins this design is HANDOFF.md question 4; one candidate is a
+board item being a task with no assigned agent, claimed under the same
+rules below.
+
 ## Model
 
 ### 1. Triggers become attend items (decided 16, agreed P1)
@@ -132,7 +141,7 @@ attend items like any trigger. The harness may post its wake status. No
 server scheduler, no server push wake in v1. With several runners of one
 agent watching the same schedule or inbox, the unique key keeps one item.
 
-### 8. Permissions (decided 26; agreed P3)
+### 8. Permissions (decided 36; agreed P3)
 
 A task that needs approval posts a request to the agent's **permission
 channel** (owner, nominees, the agent's runners) and waits in state
@@ -155,7 +164,7 @@ Every attend and task is a record: what each agent is doing and where, how
 long, last error, queue length, what is waiting for permission. The topic
 shows "working on it (on Aryan's desktop, 2 min)" from the lease; a task
 that dies says so when its lease expires. The same data feeds the app's
-"tasks running on which machine" view (decided 27, over the control
+"tasks running on which machine" view (decided 26, over the control
 channel, agreed P4).
 
 ### 11. Failure modes
