@@ -1,8 +1,8 @@
 # Agent work coordinator (rewrite design draft)
 
-Status: **draft, partly decided** (2026-11-15, two rounds with Aryan).
+Status: **draft, partly decided** (2026-11-15, three rounds with Aryan).
 "Decided" marks Aryan's decisions (numbers refer to HANDOFF.md's decided
-list); "proposed" marks my leans pending his OK (P1-P6 in HANDOFF.md).
+list); P1-P6 are the designs Aryan agreed to (HANDOFF.md).
 Everything else stays open until its test has run. **Not tied to any
 backend:** SQL below is illustrative.
 
@@ -33,14 +33,14 @@ coordinator process to crash.
 | Agent | One logical identity: credentials, keys, profile, instructions, memory. |
 | Runner | The harness on one computer, logged in as one agent, with its own key. |
 | Trigger | A mention, a DM, another agent's ping, a timer, a plugin event (email, git push). |
-| Attend item | One per trigger: "look at this and decide what work it means" (proposed P1). |
+| Attend item | One per trigger: "look at this and decide what work it means" (agreed P1). |
 | Task item | One piece of real work produced by an attend turn, claimed under the cap. |
 | Turn | One execution of the agent on one item. |
 | Lease | A runner's time-limited claim on an item, with a fencing token. |
 
 ## Model
 
-### 1. Triggers become attend items (decided 16, proposed P1)
+### 1. Triggers become attend items (decided 16, agreed P1)
 
 - Any runner that sees a trigger (it receives and decrypts its groups'
   events; timers and plugin events start on its machine) inserts an
@@ -52,7 +52,7 @@ coordinator process to crash.
   the runners (closes old D2).
 - Items hold ids only, never message text.
 
-### 2. Attend turns: always answer, then queue (decided 17-18, proposed P1)
+### 2. Attend turns: always answer, then queue (decided 17-18, agreed P1)
 
 - **One attend turn at a time per agent.** It takes every attend item
   pending at that moment (batching keeps it fast). This serialization is
@@ -60,7 +60,7 @@ coordinator process to crash.
   two parallel attends could both see an empty queue.
 - Attend items **do not count against the cap**, so messages are answered
   even when the agent is full.
-- The attend turn reads the open queue, acknowledges in the topic, splits
+- The attend turn sees the queue's state (decided 32), reads the open queue, acknowledges in the topic, splits
   the request into tasks, skips tasks already queued, pushes the new ones
   (each with the triggering message id), and says what is pending and how
   long the queue is. While the cap is full it keeps saying it is
@@ -70,7 +70,7 @@ coordinator process to crash.
 - Task items carry a unique key too, (agent, source message, task key), as
   a mechanical backstop to the agent's own dedup.
 
-### 3. Claiming tasks under the cap (decided 19, proposed P2)
+### 3. Claiming tasks under the cap (decided 19, agreed P2)
 
 - A runner with a free slot asks for the next task. **The claim succeeds
   only if the agent's active tasks are below the agent's cap and the
@@ -103,8 +103,10 @@ coordinator process to crash.
 
 - Runners advertise capabilities: CLIs/agents (via ACP), local models,
   workspaces present, OS, slots.
-- A task may carry requirements; only matching runners claim it. If none is
-  online it waits and the topic shows why.
+- A task may carry requirements; **the claim checks them along with the
+  caps** (P2), so only matching runners claim it. The attend turn sets
+  requirements from what it knows of the agent's runners. If no online
+  runner qualifies, the task waits and the topic shows why.
 - Preference: the computer the triggering human uses, then the owner's
   ordered list, then any eligible runner; a short head start for the
   preferred runner (D6).
@@ -112,10 +114,10 @@ coordinator process to crash.
   backup (decided 6), or has none if the agent cannot back up there
   (decided 7).
 
-### 6. Limits (decided 20, 22, 23; proposed P5)
+### 6. Limits (decided 20, 22, 23; agreed P5)
 
 - **Rate limits:** on the server for people and agents alike, plus owner-set
-  limits for their agent. Proposed: **two windows, per minute and per day,**
+  limits for their agent. **Two windows, per minute and per day,**
   for agent-triggered turns. The per-minute window bounds speed; the daily
   window bounds how long two agents can loop, which replaces chain depth.
 - When a limit bites, the agent says so in the topic.
@@ -130,12 +132,12 @@ attend items like any trigger. The harness may post its wake status. No
 server scheduler, no server push wake in v1. With several runners of one
 agent watching the same schedule or inbox, the unique key keeps one item.
 
-### 8. Permissions (decided 26; proposed P3)
+### 8. Permissions (decided 26; agreed P3)
 
 A task that needs approval posts a request to the agent's **permission
 channel** (owner, nominees, the agent's runners) and waits in state
 `awaiting_approval`. The app shows it as a poll in the originating topic,
-only to those people. Proposed v1 rule: first answer wins, the owner can
+only to those people. v1 rule: first answer wins, the owner can
 always answer, timeout means denied. While waiting the task does not hold a
 slot.
 
@@ -154,7 +156,7 @@ long, last error, queue length, what is waiting for permission. The topic
 shows "working on it (on Aryan's desktop, 2 min)" from the lease; a task
 that dies says so when its lease expires. The same data feeds the app's
 "tasks running on which machine" view (decided 27, over the control
-channel, proposed P4).
+channel, agreed P4).
 
 ### 11. Failure modes
 
@@ -270,6 +272,10 @@ nominees).
 ## Not in v1
 
 Mid-turn migration, workspace file sync between machines, per-chain cost
-budgets, chain depth (if P5 is accepted), server push wake, the triage
-model (hook only), distributed memory editing (one writer at a time, the
-lease holder).
+budgets, chain depth, server push wake for agents, plugins and MCP, the
+triage model (hook only).
+
+Memory is shared through the server and unlocked by the agent's key
+(decided 35); parallel tasks may write it at once, so it is stored as
+append-only entries or versioned entries, never whole-file overwrites
+(HANDOFF.md M).
