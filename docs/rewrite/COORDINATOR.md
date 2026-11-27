@@ -6,6 +6,14 @@ list); P1-P6 are the designs Aryan agreed to (HANDOFF.md).
 Everything else stays open until its test has run. **Not tied to any
 backend:** SQL below is illustrative.
 
+**2026-11-16:** CRITIQUE.md C11 and BLUEPRINT.md sections 8.10-8.15
+propose changes to this design (status shown from work items instead of
+acknowledgement messages, a fast path, `complete` carrying the final
+message, an effects journal, authority and hop count, and the task board
+as unassigned tasks with a `dibs` key). They are proposals until Aryan
+answers QUESTIONS.md and tests T9-T15 (TEST_HARNESS.md) have run. The
+text below is unchanged.
+
 ## The problem
 
 Agents are members of groups like people. Many people and many agents can
